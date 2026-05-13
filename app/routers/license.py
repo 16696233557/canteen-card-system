@@ -50,8 +50,10 @@ def license_status():
     }
 
 @router.post("/activate")
-def activate_license(key: str = None, remember: bool = True):
+def activate_license(req: ActivateRequest):
     """激活卡密"""
+    key = req.key
+    remember = req.remember
     if not key:
         raise HTTPException(status_code=400, detail="卡密不能为空")
 
