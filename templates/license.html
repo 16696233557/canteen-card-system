@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>餐卡充值系统 - 授权验证</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+        }
+        .container { text-align: center; max-width: 480px; width: 90%; }
+        .logo { font-size: 48px; margin-bottom: 10px; }
+        h1 { font-size: 28px; margin-bottom: 8px; }
+        .subtitle { color: #888; margin-bottom: 40px; font-size: 14px; }
+        .card {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 16px;
+            padding: 40px;
+            backdrop-filter: blur(10px);
+        }
+        .status-banner {
+            padding: 12px 20px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        .status-expired {
+            background: rgba(220, 53, 69, 0.2);
+            border: 1px solid rgba(220, 53, 69, 0.4);
+            color: #ff6b7a;
+        }
+        .status-trial {
+            background: rgba(255, 193, 7, 0.15);
+            border: 1px solid rgba(255, 193, 7, 0.3);
+            color: #ffc107;
+        }
+        .status-invalid {
+            background: rgba(220, 53, 69, 0.2);
+            border: 1px solid rgba(220, 53, 69, 0.4);
+            color: #ff6b7a;
+        }
+        .form-group { margin-bottom: 20px; text-align: left; }
+        .form-group label { display: block; margin-bottom: 8px; color: #aaa; font-size: 13px; }
+        input {
+            width: 100%;
+            padding: 14px 16px;
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 10px;
+            color: #fff;
+            font-size: 16px;
+            outline: none;
+            transition: border-color 0.2s;
+            letter-spacing: 2px;
+        }
+        input:focus { border-color: #0984e3; }
+        input::placeholder { color: #555; letter-spacing: 0; }
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        .btn-primary { background: #0984e3; color: #fff; }
+        .btn-primary:hover { opacity: 0.9; }
+        .btn-secondary { background: rgba(255,255,255,0.1); color: #aaa; margin-top: 10px; }
+        .error { color: #ff6b7a; font-size: 13px; margin-top: 10px; text-align: center; }
+        .success { color: #55efc4; font-size: 13px; margin-top: 10px; text-align: center; }
+        .info { color: #74b9ff; font-size: 13px; margin-top: 15px; text-align: center; }
+        .checkbox-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 15px;
+            font-size: 13px;
+            color: #888;
+        }
+        .checkbox-row input { width: auto; }
+        .hint {
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(255,255,255,0.03);
+            border-radius: 8px;
+            font-size: 12px;
+            color: #666;
+            line-height: 1.6;
+        }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="logo">🍽️</div>
+        <h1>餐卡充值系统</h1>
+        <p class="subtitle">v1.0 · 授权验证</p>
+
+        <div class="card">
+            <!-- 试用提示 -->
+            <div id="trialBanner" class="status-banner status-trial hidden">
+                📅 试用模式 · 不限时长体验完整功能
+            </div>
+
+            <!-- 过期提示 -->
+            <div id="expiredBanner" class="status-banner status-expired hidden">
+                ⚠️ 授权已过期 · 请输入新卡密
+            </div>
+
+            <!-- 无效提示 -->
+            <div id="invalidBanner" class="status-banner status-invalid hidden">
+                ❌ 授权无效 · 请联系代理商
+            </div>
+
+            <!-- 验证通过 -->
+            <div id="okBanner" class="status-banner" style="background:rgba(0,184,148,0.15);border:1px solid rgba(0,184,148,0.3);color:#55efc4;display:none;">
+                ✅ 授权验证通过 · 到期日: <span id="expiresText"></span>
+            </div>
+
+            <!-- 激活表单 -->
+            <form id="activateForm">
+                <div class="form-group">
+                    <label>卡密</label>
+                    <input type="text" id="licenseKey" placeholder="XXXX-XXXX-XXXX-XXXX" maxlength="19" autocomplete="off">
+                </div>
+                <div class="checkbox-row">
+                    <input type="checkbox" id="rememberKey" checked>
+                    <label for="rememberKey" style="margin:0;font-size:13px;color:#888;">记住卡密，下次自动验证</label>
+                </div>
+                <button type="submit" class="btn btn-primary" id="activateBtn">激 活</button>
+                <div id="formError" class="error"></div>
+                <div id="formSuccess" class="success"></div>
+            </form>
+
+            <div class="info" id="retryInfo" style="display:none;">
+                验证服务连接中，请稍候...
+            </div>
+        </div>
+
+        <div class="hint">
+            无卡密？联系代理商购买授权码。<br>
+            首次激活需要联网，之后每天自动联网校验一次。
+        </div>
+    </div>
+
+    <script>
+        const API = window.LICENSE_SERVER || '';
+        const KEY_FILE = 'license.key';
+
+        async function apiVerify(key, machineCode) {
+            const data = new URLSearchParams({ key, machine_code: machineCode }).toString();
+            const resp = await fetch(API + '/api/verify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: data
+            });
+            return resp.json();
+        }
+
+        async function getMachineCode() {
+            // 机器码由后端获取，这里先显示占位
+            return 'MACHINE_CODE_FROM_BACKEND';
+        }
+
+        function showBanner(id) {
+            ['trialBanner', 'expiredBanner', 'invalidBanner', 'okBanner'].forEach(b => {
+                document.getElementById(b).style.display = 'none';
+            });
+            if (id) document.getElementById(id).style.display = 'block';
+        }
+
+        function showForm() {
+            document.getElementById('activateForm').style.display = 'block';
+            document.getElementById('retryInfo').style.display = 'none';
+        }
+
+        async function checkLicense() {
+            try {
+                // 先查本地缓存状态
+                const resp = await fetch('/api/license/status');
+                if (!resp.ok) throw new Error('无法连接服务器');
+                const data = await resp.json();
+
+                if (data.status === 'ok') {
+                    document.getElementById('expiresText').textContent = data.expires_at || '';
+                    showBanner('okBanner');
+                    setTimeout(() => window.location.href = '/', 1500);
+                } else if (data.status === 'trial') {
+                    showBanner('trialBanner');
+                    showForm();
+                    // 试用模式直接进入
+                    document.getElementById('activateForm').innerHTML +=
+                        '<button type="button" class="btn btn-secondary" onclick="window.location.href=\'/\'">进入系统（试用）</button>';
+                } else if (data.status === 'expired') {
+                    showBanner('expiredBanner');
+                    showForm();
+                    document.getElementById('licenseKey').value = data.key || '';
+                } else {
+                    showBanner('invalidBanner');
+                    showForm();
+                }
+            } catch (e) {
+                document.getElementById('retryInfo').style.display = 'block';
+                document.getElementById('retryInfo').textContent = '无法连接服务器: ' + e.message + ' · 3秒后重试...';
+                setTimeout(checkLicense, 3000);
+            }
+        }
+
+        document.getElementById('activateForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const key = document.getElementById('licenseKey').value.trim().toUpperCase();
+            const remember = document.getElementById('rememberKey').checked;
+            document.getElementById('formError').textContent = '';
+            document.getElementById('formSuccess').textContent = '';
+
+            if (!key || key.length < 10) {
+                document.getElementById('formError').textContent = '请输入有效的卡密';
+                return;
+            }
+
+            document.getElementById('activateBtn').textContent = '验证中...';
+            document.getElementById('activateBtn').disabled = true;
+
+            try {
+                const resp = await fetch('/api/license/activate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ key, remember })
+                });
+                const data = await resp.json();
+
+                if (data.status === 'ok') {
+                    document.getElementById('formSuccess').textContent = '激活成功！正在跳转...';
+                    setTimeout(() => window.location.href = '/static/index.html', 1000);
+                } else if (data.status === 'expired') {
+                    document.getElementById('formError').textContent = '卡密已过期，请联系代理商续期';
+                    document.getElementById('activateBtn').textContent = '激 活';
+                    document.getElementById('activateBtn').disabled = false;
+                } else {
+                    document.getElementById('formError').textContent = data.message || '激活失败，请检查卡密是否正确';
+                    document.getElementById('activateBtn').textContent = '激 活';
+                    document.getElementById('activateBtn').disabled = false;
+                }
+            } catch (e) {
+                document.getElementById('formError').textContent = '网络错误，请检查网络连接';
+                document.getElementById('activateBtn').textContent = '激 活';
+                document.getElementById('activateBtn').disabled = false;
+            }
+        });
+
+        // 格式化卡密输入 XXXX-XXXX-XXXX-XXXX
+        document.getElementById('licenseKey').addEventListener('input', (e) => {
+            let v = e.target.value.replace(/[^A-F0-9]/gi, '').toUpperCase().slice(0, 16);
+            let formatted = '';
+            for (let i = 0; i < v.length; i++) {
+                if (i > 0 && i % 4 === 0) formatted += '-';
+                formatted += v[i];
+            }
+            e.target.value = formatted;
+        });
+
+        checkLicense();
+    </script>
+</body>
+</html>

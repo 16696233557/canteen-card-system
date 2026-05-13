@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>餐卡充值系统 - 管理后台</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f6fa; color: #333; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+
+        /* 登录页 */
+        .login-box { max-width: 400px; margin: 100px auto; background: #fff; padding: 40px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
+        .login-box h1 { text-align: center; margin-bottom: 30px; color: #2d3436; }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: 500; }
+        .form-group input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; }
+        .btn { padding: 12px 24px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500; }
+        .btn-primary { background: #0984e3; color: #fff; width: 100%; }
+        .btn-primary:hover { background: #0872c4; }
+        .error-msg { color: #d63031; font-size: 13px; margin-top: 10px; text-align: center; }
+
+        /* 顶部导航 */
+        .header { background: #2d3436; color: #fff; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; }
+        .header h2 { padding: 15px 0; font-size: 18px; }
+        .user-info { display: flex; align-items: center; gap: 15px; }
+        .logout-btn { background: #636e72; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; }
+
+        /* 标签页 */
+        .tabs { display: flex; background: #fff; border-radius: 8px; margin: 20px 0; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .tab { padding: 15px 30px; cursor: pointer; border-bottom: 3px solid transparent; transition: all 0.2s; }
+        .tab:hover { background: #f8f9fa; }
+        .tab.active { border-color: #0984e3; color: #0984e3; font-weight: 600; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        /* 卡片内容区 */
+        .card { background: #fff; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .card h3 { margin-bottom: 15px; font-size: 16px; color: #2d3436; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+
+        /* 数据表格 */
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
+        th { background: #f8f9fa; font-weight: 600; color: #636e72; font-size: 13px; }
+        tr:hover { background: #f8f9fa; }
+
+        /* 表单 */
+        .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 15px; }
+        .form-row .form-group { margin-bottom: 0; }
+        input, select { padding: 10px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; width: 100%; }
+        input:focus, select:focus { outline: none; border-color: #0984e3; }
+
+        /* 统计卡片 */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .stat-card { background: linear-gradient(135deg, #0984e3, #74b9ff); color: #fff; padding: 20px; border-radius: 8px; }
+        .stat-card.orange { background: linear-gradient(135deg, #e17055, #fab1a0); }
+        .stat-card.green { background: linear-gradient(135deg, #00b894, #55efc4); }
+        .stat-card.purple { background: linear-gradient(135deg, #6c5ce7, #a29bfe); }
+        .stat-card .label { font-size: 13px; opacity: 0.9; }
+        .stat-card .value { font-size: 28px; font-weight: 700; margin-top: 5px; }
+
+        /* 模态框 */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; }
+        .modal.active { display: flex; align-items: center; justify-content: center; }
+        .modal-content { background: #fff; padding: 30px; border-radius: 12px; width: 90%; max-width: 500px; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .modal-header h3 { font-size: 18px; }
+        .close-btn { background: none; border: none; font-size: 24px; cursor: pointer; color: #636e72; }
+        .modal-footer { margin-top: 20px; display: flex; gap: 10px; justify-content: flex-end; }
+        .btn-secondary { background: #dfe6e9; color: #636e72; }
+        .btn-danger { background: #d63031; color: #fff; }
+
+        /* 搜索框 */
+        .search-bar { display: flex; gap: 10px; margin-bottom: 15px; }
+        .search-bar input { flex: 1; }
+
+        /* 消息提示 */
+        .toast { position: fixed; top: 20px; right: 20px; padding: 15px 25px; background: #00b894; color: #fff; border-radius: 8px; z-index: 2000; display: none; }
+        .toast.error { background: #d63031; }
+        .toast.show { display: block; }
+
+        /* 操作列 */
+        .action-btns { display: flex; gap: 8px; }
+        .btn-sm { padding: 6px 12px; font-size: 12px; border-radius: 4px; }
+        .btn-info { background: #0984e3; color: #fff; }
+        .btn-warning { background: #fdcb6e; color: #333; }
+
+        /* 隐藏 */
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <!-- 登录框 -->
+    <div id="loginPage" class="login-box">
+        <h1>🍽️ 餐卡充值系统</h1>
+        <form id="loginForm">
+            <div class="form-group">
+                <label>用户名</label>
+                <input type="text" id="username" required placeholder="请输入用户名">
+            </div>
+            <div class="form-group">
+                <label>密码</label>
+                <input type="password" id="password" required placeholder="请输入密码">
+            </div>
+            <button type="submit" class="btn btn-primary">登 录</button>
+            <div id="loginError" class="error-msg"></div>
+        </form>
+        <p style="margin-top:20px;font-size:12px;color:#999;text-align:center;">默认账号: admin / admin123</p>
+    </div>
+
+    <!-- 管理后台 -->
+    <div id="mainPage" class="hidden">
+        <div class="header">
+            <h2>🍽️ 餐卡充值系统 - 管理后台</h2>
+            <div class="user-info">
+                <span id="operatorName"></span>
+                <button class="logout-btn" onclick="logout()">退出</button>
+            </div>
+        </div>
+
+        <div class="container">
+            <!-- 标签页 -->
+            <div class="tabs">
+                <div class="tab active" data-tab="dashboard">数据概览</div>
+                <div class="tab" data-tab="cards">餐卡管理</div>
+                <div class="tab" data-tab="recharge">充值</div>
+                <div class="tab" data-tab="consume">消费</div>
+                <div class="tab" data-tab="transactions">交易流水</div>
+                <div class="tab" data-tab="reports">报表</div>
+                <div class="tab" data-tab="settings">设置</div>
+            </div>
+
+            <!-- 数据概览 -->
+            <div id="dashboard" class="tab-content active">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="label">今日充值</div>
+                        <div class="value" id="statRecharge">0</div>
+                    </div>
+                    <div class="stat-card orange">
+                        <div class="label">今日消费</div>
+                        <div class="value" id="statConsume">0</div>
+                    </div>
+                    <div class="stat-card green">
+                        <div class="label">今日退款</div>
+                        <div class="value" id="statRefund">0</div>
+                    </div>
+                    <div class="stat-card purple">
+                        <div class="label">活跃餐卡</div>
+                        <div class="value" id="statActiveCards">0</div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>操作日志</h3>
+                    <div style="max-height:300px;overflow-y:auto;">
+                        <table>
+                            <thead>
+                                <tr><th>时间</th><th>操作</th><th>详情</th></tr>
+                            </thead>
+                            <tbody id="logsTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 餐卡管理 -->
+            <div id="cards" class="tab-content">
+                <div class="card">
+                    <h3>新建餐卡</h3>
+                    <form id="createCardForm" class="form-row">
+                        <div class="form-group">
+                            <label>持卡人姓名</label>
+                            <input type="text" id="cardName" required>
+                        </div>
+                        <div class="form-group">
+                            <label>手机号</label>
+                            <input type="tel" id="cardPhone" required pattern="1[3-9]\d{9}">
+                        </div>
+                        <div class="form-group">
+                            <label>支付密码</label>
+                            <input type="password" id="cardPwd" required minlength="6" placeholder="6位数字或字母">
+                        </div>
+                        <div class="form-group" style="display:flex;align-items:flex-end;">
+                            <button type="submit" class="btn btn-primary">创建餐卡</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="card">
+                    <h3>餐卡列表</h3>
+                    <div class="search-bar">
+                        <input type="text" id="cardSearch" placeholder="搜索卡号/姓名/手机号">
+                        <button class="btn btn-primary" onclick="loadCards()">刷新</button>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr><th>卡号</th><th>姓名</th><th>手机</th><th>余额</th><th>状态</th><th>创建时间</th><th>操作</th></tr>
+                        </thead>
+                        <tbody id="cardsTable"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 充值 -->
+            <div id="recharge" class="tab-content">
+                <div class="card">
+                    <h3>餐卡充值</h3>
+                    <form id="rechargeForm" class="form-row">
+                        <div class="form-group">
+                            <label>餐卡号</label>
+                            <input type="text" id="rechargeCardNo" required placeholder="输入卡号">
+                        </div>
+                        <div class="form-group">
+                            <label>充值金额</label>
+                            <input type="number" id="rechargeAmount" required min="1" step="0.01" placeholder="0.00">
+                        </div>
+                        <div class="form-group">
+                            <label>支付密码</label>
+                            <input type="password" id="rechargePwd" required placeholder="持卡人支付密码">
+                        </div>
+                        <div class="form-group">
+                            <label>备注</label>
+                            <input type="text" id="rechargeRemark" placeholder="可选备注">
+                        </div>
+                        <div class="form-group" style="display:flex;align-items:flex-end;">
+                            <button type="submit" class="btn btn-primary" style="background:#00b894;">确认充值</button>
+                        </div>
+                    </form>
+                    <div id="rechargeResult" style="margin-top:15px;"></div>
+                </div>
+            </div>
+
+            <!-- 消费 -->
+            <div id="consume" class="tab-content">
+                <div class="card">
+                    <h3>消费扣款</h3>
+                    <form id="consumeForm" class="form-row">
+                        <div class="form-group">
+                            <label>餐卡号</label>
+                            <input type="text" id="consumeCardNo" required placeholder="输入卡号">
+                        </div>
+                        <div class="form-group">
+                            <label>消费金额</label>
+                            <input type="number" id="consumeAmount" required min="0.01" step="0.01" placeholder="0.00">
+                        </div>
+                        <div class="form-group">
+                            <label>支付密码</label>
+                            <input type="password" id="consumePwd" required placeholder="持卡人支付密码">
+                        </div>
+                        <div class="form-group">
+                            <label>备注</label>
+                            <input type="text" id="consumeRemark" placeholder="可选备注">
+                        </div>
+                        <div class="form-group" style="display:flex;align-items:flex-end;">
+                            <button type="submit" class="btn btn-primary" style="background:#e17055;">确认消费</button>
+                        </div>
+                    </form>
+                    <div id="consumeResult" style="margin-top:15px;"></div>
+                </div>
+            </div>
+
+            <!-- 交易流水 -->
+            <div id="transactions" class="tab-content">
+                <div class="card">
+                    <h3>交易记录</h3>
+                    <div class="form-row" style="margin-bottom:15px;">
+                        <div class="form-group">
+                            <label>日期</label>
+                            <input type="date" id="txDate">
+                        </div>
+                        <div class="form-group">
+                            <label>餐卡号</label>
+                            <input type="text" id="txCardNo" placeholder="可选">
+                        </div>
+                        <div class="form-group" style="display:flex;align-items:flex-end;">
+                            <button class="btn btn-primary" onclick="loadTransactions()">查询</button>
+                        </div>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr><th>时间</th><th>卡号</th><th>类型</th><th>金额</th><th>余额</th><th>备注</th></tr>
+                        </thead>
+                        <tbody id="txTable"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 报表 -->
+            <div id="reports" class="tab-content">
+                <div class="card">
+                    <h3>日报表</h3>
+                    <div class="form-row" style="margin-bottom:15px;">
+                        <div class="form-group">
+                            <label>日期</label>
+                            <input type="date" id="reportDate">
+                        </div>
+                        <div class="form-group" style="display:flex;align-items:flex-end;gap:10px;">
+                            <button class="btn btn-primary" onclick="loadReport()">查询</button>
+                            <button class="btn btn-info" onclick="exportReport()">导出Excel</button>
+                        </div>
+                    </div>
+                    <div id="reportSummary" class="stats-grid" style="margin-bottom:20px;"></div>
+                    <div id="reportTransactions"></div>
+                </div>
+            </div>
+
+            <!-- 设置 -->
+            <div id="settings" class="tab-content">
+                <div class="card">
+                    <h3>系统设置</h3>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>单日充值限额（元）</label>
+                            <input type="number" id="dailyLimit" min="0" step="100">
+                        </div>
+                        <div class="form-group" style="display:flex;align-items:flex-end;">
+                            <button class="btn btn-primary" onclick="saveSettings()">保存</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>操作员管理</h3>
+                    <form id="createOperatorForm" class="form-row" style="margin-bottom:15px;">
+                        <div class="form-group">
+                            <label>用户名</label>
+                            <input type="text" id="opUsername" required>
+                        </div>
+                        <div class="form-group">
+                            <label>姓名</label>
+                            <input type="text" id="opName" required>
+                        </div>
+                        <div class="form-group">
+                            <label>密码</label>
+                            <input type="password" id="opPassword" required>
+                        </div>
+                        <div class="form-group">
+                            <label>角色</label>
+                            <select id="opRole">
+                                <option value="operator">收银员</option>
+                                <option value="admin">管理员</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="display:flex;align-items:flex-end;">
+                            <button type="submit" class="btn btn-primary">添加操作员</button>
+                        </div>
+                    </form>
+                    <table>
+                        <thead>
+                            <tr><th>ID</th><th>用户名</th><th>姓名</th><th>角色</th><th>创建时间</th></tr>
+                        </thead>
+                        <tbody id="operatorsTable"></tbody>
+                    </table>
+                </div>
+
+                <div class="card">
+                    <h3>数据备份</h3>
+                    <div style="margin-bottom:15px;">
+                        <button class="btn btn-primary" onclick="manualBackup()" style="background:#6c5ce7;">创建备份</button>
+                    </div>
+                    <div style="max-height:250px;overflow-y:auto;">
+                        <table>
+                            <thead>
+                                <tr><th>文件名</th><th>大小</th><th>创建时间</th><th>操作</th></tr>
+                            </thead>
+                            <tbody id="backupsTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 消息提示 -->
+    <div id="toast" class="toast"></div>
+
+    <script>
+        const API_BASE = '/api';
+        let token = localStorage.getItem('canteen_token');
+        let operator = null;
+
+        // ========== 工具函数 ==========
+        function showToast(msg, isError = false) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.className = 'toast' + (isError ? ' error' : '') + ' show';
+            setTimeout(() => t.className = 'toast', 3000);
+        }
+
+        async function api(endpoint, method = 'GET', body = null) {
+            const headers = { 'Content-Type': 'application/json' };
+            if (token) headers['Authorization'] = 'Bearer ' + token;
+            const opts = { method, headers };
+            if (body) opts.body = JSON.stringify(body);
+            const r = await fetch(API_BASE + endpoint, opts);
+            const data = await r.json();
+            if (!r.ok) throw new Error(data.detail || data.message || '请求失败');
+            return data;
+        }
+
+        // ========== 登录 ==========
+        document.getElementById('loginForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            document.getElementById('loginError').textContent = '';
+            try {
+                const data = await api('/auth/login', 'POST', { username, password });
+                token = data.token;
+                operator = data;
+                localStorage.setItem('canteen_token', token);
+                localStorage.setItem('canteen_operator', JSON.stringify(data));
+                showPage('main');
+                loadDashboard();
+            } catch (e) {
+                document.getElementById('loginError').textContent = e.message;
+            }
+        });
+
+        function logout() {
+            token = null;
+            operator = null;
+            localStorage.removeItem('canteen_token');
+            localStorage.removeItem('canteen_operator');
+            showPage('login');
+        }
+
+        function showPage(page) {
+            document.getElementById('loginPage').classList.toggle('hidden', page !== 'login');
+            document.getElementById('mainPage').classList.toggle('hidden', page !== 'main');
+            if (page === 'main') {
+                const saved = JSON.parse(localStorage.getItem('canteen_operator') || '{}');
+                document.getElementById('operatorName').textContent = saved.name || '';
+            }
+        }
+
+        // ========== 标签页 ==========
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                tab.classList.add('active');
+                document.getElementById(tab.dataset.tab).classList.add('active');
+                if (tab.dataset.tab === 'dashboard') loadDashboard();
+                if (tab.dataset.tab === 'cards') loadCards();
+                if (tab.dataset.tab === 'transactions') loadTransactions();
+                if (tab.dataset.tab === 'settings') loadSettings();
+            });
+        });
+
+        // ========== 数据概览 ==========
+        async function loadDashboard() {
+            try {
+                const today = new Date().toISOString().split('T')[0];
+                const report = await api('/reports/daily?date=' + today);
+                document.getElementById('statRecharge').textContent = report.total_recharge.toFixed(2);
+                document.getElementById('statConsume').textContent = report.total_consume.toFixed(2);
+                document.getElementById('statRefund').textContent = report.total_refund.toFixed(2);
+                document.getElementById('statActiveCards').textContent = report.active_cards;
+
+                const logs = await api('/auth/operators');
+            } catch (e) { console.error(e); }
+
+            // 操作日志
+            try {
+                const logs = await api('/reports/daily?date=' + new Date().toISOString().split('T')[0]);
+                // 暂无独立日志API，用空数据
+                document.getElementById('logsTable').innerHTML = '<tr><td colspan="3" style="color:#999;">暂无操作日志</td></tr>';
+            } catch (e) {
+                document.getElementById('logsTable').innerHTML = '<tr><td colspan="3" style="color:#999;">暂无操作日志</td></tr>';
+            }
+        }
+
+        // ========== 餐卡 ==========
+        document.getElementById('createCardForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            const name = document.getElementById('cardName').value;
+            const phone = document.getElementById('cardPhone').value;
+            const pwd = document.getElementById('cardPwd').value;
+            try {
+                const fd = new FormData();
+                fd.append('holder_name', name);
+                fd.append('phone', phone);
+                fd.append('pay_password', pwd);
+                const r = await fetch(API_BASE + '/cards', {
+                    method: 'POST',
+                    headers: { token ? {'Authorization': 'Bearer ' + token} : {} },
+                    body: fd
+                });
+                // FastAPI form data
+                const resp = await fetch(API_BASE + '/cards', {
+                    method: 'POST',
+                    headers: { 'Authorization': 'Bearer ' + token },
+                    body: new URLSearchParams({ holder_name: name, phone, pay_password: pwd })
+                });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.detail || '创建失败');
+                showToast('餐卡创建成功，卡号：' + data.card_number);
+                e.target.reset();
+                loadCards();
+            } catch (e) { showToast(e.message, true); }
+        });
+
+        async function loadCards() {
+            try {
+                const cards = await api('/cards');
+                const search = document.getElementById('cardSearch')?.value?.toLowerCase() || '';
+                const filtered = cards.filter(c =>
+                    c.card_number.toLowerCase().includes(search) ||
+                    c.holder_name.toLowerCase().includes(search) ||
+                    c.phone.includes(search)
+                );
+                document.getElementById('cardsTable').innerHTML = filtered.map(c => `
+                    <tr>
+                        <td>${c.card_number}</td>
+                        <td>${c.holder_name}</td>
+                        <td>${c.phone}</td>
+                        <td>${c.balance.toFixed(2)}</td>
+                        <td><span style="color:${c.status==='active'?'#00b894':'#d63031'}">${c.status}</span></td>
+                        <td>${c.created_at}</td>
+                        <td>
+                            <div class="action-btns">
+                                <button class="btn btn-sm btn-info" onclick="queryBalance('${c.card_number}')">查余额</button>
+                                ${c.status==='active' ? `<button class="btn btn-sm btn-warning" onclick="toggleCard(${c.id},'inactive')">停用</button>` : `<button class="btn btn-sm btn-info" onclick="toggleCard(${c.id},'active')">启用</button>`}
+                                <button class="btn btn-sm btn-danger" onclick="toggleCard(${c.id},'lost')">挂失</button>
+                            </div>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (e) { showToast(e.message, true); }
+        }
+
+        async function queryBalance(cardNo) {
+            try {
+                const data = await api(`/card/${cardNo}/balance`);
+                showToast(`卡号 ${cardNo}，余额 ${data.balance.toFixed(2)} 元`);
+            } catch (e) { showToast(e.message, true); }
+        }
+
+        async function toggleCard(cardId, status) {
+            if (!confirm('确认操作？')) return;
+            try {
+                const resp = await fetch(API_BASE + `/cards/${cardId}/status`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Authorization': 'Bearer ' + token },
+                    body: new URLSearchParams({ status, operator_id: operator?.id || '' })
+                });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.detail || '操作失败');
+                showToast('操作成功');
+                loadCards();
+            } catch (e) { showToast(e.message, true); }
+        }
+
+        // ========== 充值 ==========
+        document.getElementById('rechargeForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            const cardNo = document.getElementById('rechargeCardNo').value;
+            const amount = parseFloat(document.getElementById('rechargeAmount').value);
+            const pwd = document.getElementById('rechargePwd').value;
+            const remark = document.getElementById('rechargeRemark').value;
+            try {
+                const resp = await fetch(API_BASE + '/recharge', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Authorization': 'Bearer ' + token },
+                    body: new URLSearchParams({ card_number: cardNo, amount, operator_id: operator.id, pay_password: pwd, remark })
+                });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.detail || '充值失败');
+                document.getElementById('rechargeResult').innerHTML = `<span style="color:#00b894">✓ ${data.message}</span>`;
+                e.target.reset();
+            } catch (e) {
+                document.getElementById('rechargeResult').innerHTML = `<span style="color:#d63031">✗ ${e.message}</span>`;
+            }
+        });
+
+        // ========== 消费 ==========
+        document.getElementById('consumeForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            const cardNo = document.getElementById('consumeCardNo').value;
+            const amount = parseFloat(document.getElementById('consumeAmount').value);
+            const pwd = document.getElementById('consumePwd').value;
+            const remark = document.getElementById('consumeRemark').value;
+            try {
+                const resp = await fetch(API_BASE + '/consume', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Authorization': 'Bearer ' + token },
+                    body: new URLSearchParams({ card_number: cardNo, amount, operator_id: operator.id, pay_password: pwd, remark })
+                });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.detail || '消费失败');
+                document.getElementById('consumeResult').innerHTML = `<span style="color:#00b894">✓ ${data.message}</span>`;
+                e.target.reset();
+            } catch (e) {
+                document.getElementById('consumeResult').innerHTML = `<span style="color:#d63031">✗ ${e.message}</span>`;
+            }
+        });
+
+        // ========== 交易流水 ==========
+        async function loadTransactions() {
+            try {
+                const date = document.getElementById('txDate').value;
+                const cardNo = document.getElementById('txCardNo').value;
+                let endpoint = '/transactions?limit=200';
+                if (date) {
+                    endpoint += '&start_date=' + date + ' 00:00:00&end_date=' + date + ' 23:59:59';
+                }
+                const txs = await api(endpoint);
+                let filtered = txs;
+                if (cardNo) {
+                    const cards = await api('/cards');
+                    const cardMap = {};
+                    cards.forEach(c => cardMap[c.id] = c.card_number);
+                    filtered = txs.filter(t => cardMap[t.card_id]?.includes(cardNo));
+                }
+                document.getElementById('txTable').innerHTML = filtered.map(tx => {
+                    const typeMap = { recharge: ['充值', '#00b894'], consume: ['消费', '#e17055'], refund: ['退款', '#fdcb6e'] };
+                    const [label, color] = typeMap[tx.type] || [tx.type, '#333'];
+                    return `<tr>
+                        <td>${tx.created_at}</td>
+                        <td>${tx.card_id}</td>
+                        <td style="color:${color}">${label}</td>
+                        <td style="color:${tx.amount > 0 ? '#00b894' : '#e17055'}">${tx.amount.toFixed(2)}</td>
+                        <td>${tx.balance_after.toFixed(2)}</td>
+                        <td>${tx.remark || '-'}</td>
+                    </tr>`;
+                }).join('') || '<tr><td colspan="6" style="color:#999;text-align:center;">暂无记录</td></tr>';
+            } catch (e) { showToast(e.message, true); }
+        }
+
+        // ========== 报表 ==========
+        async function loadReport() {
+            const date = document.getElementById('reportDate').value || new Date().toISOString().split('T')[0];
+            try {
+                const report = await api('/reports/daily?date=' + date);
+                document.getElementById('reportSummary').innerHTML = `
+                    <div class="stat-card"><div class="label">充值</div><div class="value">${report.total_recharge.toFixed(2)}</div></div>
+                    <div class="stat-card orange"><div class="label">消费</div><div class="value">${report.total_consume.toFixed(2)}</div></div>
+                    <div class="stat-card green"><div class="label">退款</div><div class="value">${report.total_refund.toFixed(2)}</div></div>
+                    <div class="stat-card purple"><div class="label">净增</div><div class="value">${report.net_change.toFixed(2)}</div></div>
+                `;
+                loadTransactions();
+            } catch (e) { showToast(e.message, true); }
+        }
+
+        function exportReport() {
+            const date = document.getElementById('reportDate').value || new Date().toISOString().split('T')[0];
+            window.open(API_BASE + '/reports/export/daily?date=' + date, '_blank');
+        }
+
+        // ========== 设置 ==========
+        async function loadSettings() {
+            try {
+                const limit = await api('/auth/config/daily_limit');
+                document.getElementById('dailyLimit').value = limit.daily_limit;
+                const ops = await api('/auth/operators');
+                document.getElementById('operatorsTable').innerHTML = ops.map(o => `
+                    <tr><td>${o.id}</td><td>${o.username}</td><td>${o.name}</td><td>${o.role}</td><td>${o.created_at}</td></tr>
+                `).join('');
+                loadBackups();
+            } catch (e) { console.error(e); }
+        }
+
+        async function saveSettings() {
+            const limit = parseFloat(document.getElementById('dailyLimit').value);
+            try {
+                await api('/auth/config/daily_limit', 'PUT', { limit });
+                showToast('设置已保存');
+            } catch (e) { showToast(e.message, true); }
+        }
+
+        // ========== 数据备份 ==========
+        async function loadBackups() {
+            try {
+                const backups = await api('/backups');
+                document.getElementById('backupsTable').innerHTML = backups.map(b => `
+                    <tr>
+                        <td>${b.filename}</td>
+                        <td>${(b.size / 1024).toFixed(1)} KB</td>
+                        <td>${b.created_at}</td>
+                        <td><button class="btn btn-sm btn-danger" onclick="restoreBackup('${b.filename}')">恢复</button></td>
+                    </tr>
+                `).join('') || '<tr><td colspan="4" style="color:#999;text-align:center;">暂无备份</td></tr>';
+            } catch (e) { console.error(e); }
+        }
+
+        async function manualBackup() {
+            try {
+                await api('/backup', 'POST');
+                showToast('备份成功');
+                loadBackups();
+            } catch (e) { showToast(e.message, true); }
+        }
+
+        async function restoreBackup(filename) {
+            if (!confirm('确定要恢复此备份吗？当前数据会先自动备份。')) return;
+            try {
+                await api('/restore/' + filename, 'POST');
+                showToast('恢复成功');
+                loadBackups();
+            } catch (e) { showToast(e.message, true); }
+        }
+
+        document.getElementById('createOperatorForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            const username = document.getElementById('opUsername').value;
+            const name = document.getElementById('opName').value;
+            const password = document.getElementById('opPassword').value;
+            const role = document.getElementById('opRole').value;
+            try {
+                await api('/auth/operators', 'POST', { username, name, password, role });
+                showToast('操作员添加成功');
+                e.target.reset();
+                loadSettings();
+            } catch (e) { showToast(e.message, true); }
+        });
+
+        // ========== 初始化 ==========
+        if (token) {
+            try {
+                operator = JSON.parse(localStorage.getItem('canteen_operator') || '{}');
+                showPage('main');
+                loadDashboard();
+                // 设置报表日期默认值为今天
+                document.getElementById('reportDate').value = new Date().toISOString().split('T')[0];
+            } catch (e) {
+                showPage('login');
+            }
+        } else {
+            showPage('login');
+        }
+    </script>
+</body>
+</html>
