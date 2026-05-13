@@ -2,6 +2,7 @@
 import hashlib, os
 from datetime import datetime, timedelta
 import urllib.request
+import urllib.parse
 import json
 
 LICENSE_SERVER = os.environ.get("LICENSE_SERVER", "")  # 授权服务器地址，留空=离线模式
