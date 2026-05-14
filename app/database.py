@@ -98,12 +98,47 @@ def init_db():
             )
         """)
 
+        # 充值赠送方案表
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS recharge_plans (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                min_amount REAL NOT NULL,
+                bonus_amount REAL DEFAULT 0,
+                bonus_percentage REAL DEFAULT 0,
+                is_active INTEGER DEFAULT 1,
+                created_at TEXT DEFAULT (datetime('now', 'localtime'))
+            )
+        """)
+
+        # 散客消费记录表
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS walkin_sales (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                amount REAL NOT NULL,
+                items TEXT,
+                operator_id INTEGER,
+                remark TEXT,
+                created_at TEXT DEFAULT (datetime('now', 'localtime'))
+            )
+        """)
+
         # 插入默认配置
         cursor.execute("""
             INSERT OR IGNORE INTO config (key, value) VALUES
             ('daily_recharge_limit', '5000'),
             ('recharge_discount_enabled', 'false'),
             ('recharge_discount_rule', '')
+        """)
+
+        # 插入默认充值赠送方案
+        cursor.execute("""
+            INSERT OR IGNORE INTO recharge_plans (name, min_amount, bonus_amount, bonus_percentage, is_active)
+            VALUES
+            ('充100送10', 100, 10, 0, 1),
+            ('充200送25', 200, 25, 0, 1),
+            ('充500送70', 500, 70, 0, 1),
+            ('充1000送160', 1000, 160, 0, 1)
         """)
 
         # 插入默认管理员（密码：admin123）

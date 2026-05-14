@@ -19,10 +19,12 @@ def recharge(
         if amount <= 0:
             raise ValueError("充值金额必须大于0")
         result = crud.recharge(card_number, amount, operator_id, pay_password, remark)
+        bonus_msg = f"，赠送 {result['bonus']} 元" if result['bonus'] > 0 else ""
         return MessageResponse(
             success=True,
-            message=f"充值成功，余额 {result['card']['balance']} 元",
-            data={"transaction": result["transaction"], "balance": result["card"]["balance"]}
+            message=f"充值成功，余额 {result['card']['balance']} 元{bonus_msg}",
+            data={"transaction": result["transaction"], "balance": result["card"]["balance"],
+                  "bonus": result["bonus"], "actual_amount": result["actual_amount"]}
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

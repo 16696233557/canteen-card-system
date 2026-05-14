@@ -91,6 +91,43 @@ class DailyReport(BaseModel):
     new_cards: int
     active_cards: int
 
+# ========== 充值赠送方案 ==========
+class RechargePlanCreate(BaseModel):
+    name: str
+    min_amount: float
+    bonus_amount: float = 0
+    bonus_percentage: float = 0
+
+class RechargePlanOut(BaseModel):
+    id: int
+    name: str
+    min_amount: float
+    bonus_amount: float
+    bonus_percentage: float
+    is_active: int
+    created_at: str
+
+    class Config:
+        from_attributes = True
+
+# ========== 散客消费 ==========
+class WalkinSaleCreate(BaseModel):
+    amount: float
+    items: Optional[str] = ""
+    operator_id: int
+    remark: Optional[str] = ""
+
+class WalkinSaleOut(BaseModel):
+    id: int
+    amount: float
+    items: Optional[str]
+    operator_id: Optional[int]
+    remark: Optional[str]
+    created_at: str
+
+    class Config:
+        from_attributes = True
+
 # ========== 响应 ==========
 class MessageResponse(BaseModel):
     success: bool

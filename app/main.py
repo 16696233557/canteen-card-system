@@ -11,7 +11,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
 
 from app.database import init_db
-from app.routers import cards, recharge, reports, auth, backup, license as license_router
+from app.routers import cards, recharge, reports, auth, backup, license as license_router, extra
 
 app = FastAPI(
     title="餐卡充值系统",
@@ -44,6 +44,7 @@ app.include_router(reports.router)
 app.include_router(auth.router)
 app.include_router(backup.router)
 app.include_router(license_router.router)
+app.include_router(extra.router)
 
 @app.on_event("startup")
 def startup_event():

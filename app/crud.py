@@ -123,8 +123,9 @@ def get_transactions(card_id: int = None, start_date: str = None, end_date: str 
         return [dict(row) for row in cursor.fetchall()]
 
 # ========== 充值 ==========
-def recharge(card_number: str, amount: float, operator_id: int, pay_password: str, remark: str = "") -> dict:
-    """充值"""
+def recharge(card_number: str, amount: float, operator_id: int, pay_password: str,
+             remark: str = "", apply_bonus: bool = True) -> dict:
+    """充值，支持赠送"""
     # 验证支付密码需要先获取卡信息
     card = get_card_by_number(card_number)
     if not card:
@@ -156,26 +157,54 @@ def recharge(card_number: str, amount: float, operator_id: int, pay_password: st
             raise ValueError(f"单日充值超限，当前限额 {daily_limit} 元")
 
         balance_before = card["balance"]
-        balance_after = balance_before + amount
+
+        # 计算赠送金额
+        bonus = 0
+        bonus_detail = ""
+        if apply_bonus:
+            plan = get_matching_plan(amount)
+            if plan:
+                if plan["bonus_percentage"] > 0:
+                    bonus = amount * plan["bonus_percentage"] / 100
+                    bonus_detail = f"，赠送{plan['bonus_percentage']}%"
+                else:
+                    bonus = plan["bonus_amount"]
+                    bonus_detail = f"，赠送{bonus}元"
+
+        actual_add = amount + bonus
+        balance_after = balance_before + actual_add
 
         # 更新余额
         cursor.execute("UPDATE cards SET balance = ?, updated_at = datetime('now', 'localtime') WHERE id = ?",
                       (balance_after, card["id"]))
 
-        # 创建交易记录
+        # 创建交易记录（充值金额记录为实际到账金额含赠送）
         cursor.execute("""
             INSERT INTO transactions (card_id, type, amount, balance_before, balance_after, operator_id, remark)
             VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, (card["id"], "recharge", amount, balance_before, balance_after, operator_id, remark))
+        """, (card["id"], "recharge", actual_add, balance_before, balance_after, operator_id,
+              f"充值{amount}元{bonus_detail}" if bonus > 0 else remark))
         tx_id = cursor.lastrowid
         cursor.execute("SELECT * FROM transactions WHERE id = ?", (tx_id,))
         tx = dict(cursor.fetchone())
+
+        # 如果有赠送，创建一条赠送记录
+        if bonus > 0:
+            cursor.execute("""
+                INSERT INTO transactions (card_id, type, amount, balance_before, balance_after, operator_id, remark)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            """, (card["id"], "bonus", bonus, balance_before, balance_after, operator_id,
+                  f"充值赠送{bonus}元"))
+            bonus_tx_id = cursor.lastrowid
+        else:
+            bonus_tx_id = None
 
         # 写入操作日志（同一连接）
         cursor.execute("""
             INSERT INTO operation_logs (operator_id, action, target_type, target_id, detail, ip_address)
             VALUES (?, ?, ?, ?, ?, ?)
-        """, (operator_id, "recharge", "card", card["id"], f"充值 {amount}元，余额 {balance_before}->{balance_after}", ""))
+        """, (operator_id, "recharge", "card", card["id"],
+              f"充值 {amount}元{bonus_detail}，余额 {balance_before}->{balance_after}", ""))
 
         # 获取更新后的卡信息
         cursor.execute("SELECT * FROM cards WHERE id = ?", (card["id"],))
@@ -184,7 +213,13 @@ def recharge(card_number: str, amount: float, operator_id: int, pay_password: st
     # 事务成功后自动备份
     backup_db()
 
-    return {"transaction": tx, "card": updated_card}
+    return {
+        "transaction": tx,
+        "card": updated_card,
+        "bonus": bonus,
+        "bonus_detail": bonus_detail,
+        "actual_amount": actual_add
+    }
 
 # ========== 消费 ==========
 def consume(card_number: str, amount: float, operator_id: int, pay_password: str, remark: str = "") -> dict:
@@ -363,6 +398,83 @@ def get_monthly_report(year: int, month: int) -> dict:
         "total_refund": abs(results.get("refund", 0.0)),
         "net_change": results.get("recharge", 0.0) + results.get("consume", 0.0) + results.get("refund", 0.0),
     }
+
+# ========== 充值赠送方案 ==========
+def get_recharge_plans(active_only: bool = True) -> list:
+    with get_db_context() as conn:
+        cursor = conn.cursor()
+        if active_only:
+            cursor.execute("SELECT * FROM recharge_plans WHERE is_active = 1 ORDER BY min_amount")
+        else:
+            cursor.execute("SELECT * FROM recharge_plans ORDER BY min_amount")
+        return [dict(row) for row in cursor.fetchall()]
+
+def get_matching_plan(amount: float) -> dict:
+    """根据充值金额匹配最优方案"""
+    plans = get_recharge_plans(active_only=True)
+    matched = None
+    for plan in plans:
+        if amount >= plan["min_amount"]:
+            if matched is None or plan["min_amount"] > matched["min_amount"]:
+                matched = plan
+    return matched
+
+def create_recharge_plan(name: str, min_amount: float, bonus_amount: float = 0,
+                         bonus_percentage: float = 0) -> dict:
+    with get_db_context() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO recharge_plans (name, min_amount, bonus_amount, bonus_percentage)
+            VALUES (?, ?, ?, ?)
+        """, (name, min_amount, bonus_amount, bonus_percentage))
+        plan_id = cursor.lastrowid
+        cursor.execute("SELECT * FROM recharge_plans WHERE id = ?", (plan_id,))
+        return dict(cursor.fetchone())
+
+def update_recharge_plan(plan_id: int, is_active: int = None) -> dict:
+    with get_db_context() as conn:
+        cursor = conn.cursor()
+        if is_active is not None:
+            cursor.execute("UPDATE recharge_plans SET is_active = ? WHERE id = ?", (is_active, plan_id))
+        cursor.execute("SELECT * FROM recharge_plans WHERE id = ?", (plan_id,))
+        return dict(cursor.fetchone())
+
+# ========== 散客消费 ==========
+def create_walkin_sale(amount: float, operator_id: int, items: str = "",
+                       remark: str = "") -> dict:
+    with get_db_context() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO walkin_sales (amount, items, operator_id, remark)
+            VALUES (?, ?, ?, ?)
+        """, (amount, items, operator_id, remark))
+        sale_id = cursor.lastrowid
+        cursor.execute("SELECT * FROM walkin_sales WHERE id = ?", (sale_id,))
+        sale = dict(cursor.fetchone())
+
+    # 写入操作日志
+    log_action(None, "walkin_sale", "walkin", sale_id,
+               f"散客消费 {amount}元，商品: {items or '无'}")
+    backup_db()
+
+    return sale
+
+def get_walkin_sales(start_date: str = None, end_date: str = None,
+                     limit: int = 100) -> list:
+    with get_db_context() as conn:
+        cursor = conn.cursor()
+        sql = "SELECT * FROM walkin_sales WHERE 1=1"
+        params = []
+        if start_date:
+            sql += " AND created_at >= ?"
+            params.append(start_date)
+        if end_date:
+            sql += " AND created_at <= ?"
+            params.append(end_date)
+        sql += " ORDER BY created_at DESC LIMIT ?"
+        params.append(limit)
+        cursor.execute(sql, params)
+        return [dict(row) for row in cursor.fetchall()]
 
 # ========== 数据备份 ==========
 BACKUP_DIR = BASE_DIR / "data" / "backups"
