@@ -124,8 +124,12 @@ def get_transactions(card_id: int = None, start_date: str = None, end_date: str 
 
 # ========== 充值 ==========
 def recharge(card_number: str, amount: float, operator_id: int, pay_password: str,
-             remark: str = "", apply_bonus: bool = True) -> dict:
-    """充值，支持赠送"""
+             remark: str = "", bonus: float = None, apply_bonus: bool = True) -> dict:
+    """充值，支持赠送
+    - bonus=None: 自动匹配最优方案
+    - bonus>=0: 使用指定的赠送金额
+    - bonus<0: 不赠送
+    """
     # 验证支付密码需要先获取卡信息
     card = get_card_by_number(card_number)
     if not card:
@@ -159,9 +163,15 @@ def recharge(card_number: str, amount: float, operator_id: int, pay_password: st
         balance_before = card["balance"]
 
         # 计算赠送金额
-        bonus = 0
-        bonus_detail = ""
-        if apply_bonus:
+        if bonus is not None and bonus < 0:
+            # 明确不赠送
+            bonus = 0
+            bonus_detail = ""
+        elif bonus is not None:
+            # 手动指定赠送金额
+            bonus_detail = f"，赠送{bonus}元"
+        else:
+            # 自动匹配最优方案
             plan = get_matching_plan(amount)
             if plan:
                 if plan["bonus_percentage"] > 0:
@@ -170,6 +180,9 @@ def recharge(card_number: str, amount: float, operator_id: int, pay_password: st
                 else:
                     bonus = plan["bonus_amount"]
                     bonus_detail = f"，赠送{bonus}元"
+            else:
+                bonus = 0
+                bonus_detail = ""
 
         actual_add = amount + bonus
         balance_after = balance_before + actual_add

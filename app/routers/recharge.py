@@ -12,13 +12,14 @@ def recharge(
     amount: float = Form(...),
     operator_id: int = Form(...),
     pay_password: str = Form(...),
-    remark: str = Form(default="")
+    remark: str = Form(default=""),
+    bonus: float = Form(default=None)
 ):
-    """充值"""
+    """充值，bonus=None时自动匹配方案，否则使用指定赠送金额"""
     try:
         if amount <= 0:
             raise ValueError("充值金额必须大于0")
-        result = crud.recharge(card_number, amount, operator_id, pay_password, remark)
+        result = crud.recharge(card_number, amount, operator_id, pay_password, remark, bonus=bonus)
         bonus_msg = f"，赠送 {result['bonus']} 元" if result['bonus'] > 0 else ""
         return MessageResponse(
             success=True,
